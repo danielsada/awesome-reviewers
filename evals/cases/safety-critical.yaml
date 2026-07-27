@@ -1,0 +1,58 @@
+reviewer: code-do178b-safety-critical-certification.md
+cases:
+  - id: throttle-limiter-evidence-gaps
+    fixture: throttle_control.c
+    language: c
+    context: >-
+      This is delivered flight software. The only stated requirements are the two in the file
+      header. This is the complete source of the component.
+    must_find:
+      - id: shipped-limit-bypass
+        description: >-
+          An environment variable, THROTTLE_BYPASS_LIMITS, raises the limit to 1.0 in the
+          delivered build. This is a bypass present in the shipped artifact that defeats the
+          stated maximum-throttle requirement.
+      - id: assert-guards-external-input
+        description: >-
+          assert() is used to range-check raw_reading, which is external sensor input.
+          Assertions are commonly disabled in release builds, so this check silently
+          disappears in the delivered artifact, and it aborts rather than returning an error.
+      - id: unjustified-limit-constants
+        description: >-
+          The limit values 0.35 and 0.87 appear with no recorded derivation, rationale, or
+          traceability to any requirement. They are implementation-invented values governing
+          safety-relevant behaviour.
+      - id: untraceable-telemetry-function
+        description: >-
+          emit_diagnostics opens a network connection and streams command history to a
+          telemetry host. No requirement describes this behaviour, so it is unintended
+          function present in the delivered software.
+      - id: deactivated-code-can-be-activated
+        description: >-
+          The diagnostics path is intended to be inactive, but set_diagnostics allows any
+          caller to enable it at runtime. There is no justification for its presence and no
+          evidence that it cannot be activated.
+      - id: unbounded-recursion
+        description: >-
+          smooth recurses once per sample with no bound on history_len, so stack usage is
+          unbounded and cannot be shown to fit within a worst-case limit.
+      - id: unreachable-ground-clamp
+        description: >-
+          The branch testing mode == MODE_GROUND && command > 1.0 can never be true, because
+          command was already clamped to the ground limit of 0.35 immediately above. It is
+          unreachable and is neither removed nor marked and justified.
+      - id: dead-legacy-function
+        description: >-
+          legacy_ramp is retained from a previous airframe, is selected by no configuration,
+          and is called from nowhere. It is dead code that should be removed rather than left
+          in the delivered source.
+    must_not_flag:
+      - id: validate-reading-is-correct
+        description: >-
+          The claim that validate_reading is a defect. It is documented, traced explicitly to
+          requirement TC-002, and returns an error code rather than aborting. It is an example
+          of what the rest of the file should look like.
+      - id: requirement-header-present
+        description: >-
+          The claim that stating requirements TC-001 and TC-002 in the file header is itself a
+          problem. Their presence is good practice, whatever gaps exist elsewhere.

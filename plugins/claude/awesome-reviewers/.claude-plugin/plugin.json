@@ -1,0 +1,11 @@
+{
+  "name": "awesome-reviewers",
+  "description": "Review lenses, each derived from a named engineering discipline. Every reviewer is both a skill you can invoke and a read-only agent you can delegate to. Filename prefixes group them by what they review: code-* for source, plan-* for designs.",
+  "version": "0.1.0",
+  "author": {
+    "name": "danielsada"
+  },
+  "homepage": "https://github.com/danielsada/awesome-reviewers",
+  "repository": "https://github.com/danielsada/awesome-reviewers",
+  "license": "MIT"
+}

@@ -1,0 +1,56 @@
+reviewer: code-google-sre-logging-and-observability.md
+cases:
+  - id: payment-service-logging
+    fixture: PaymentService.java
+    language: java
+    context: >-
+      This service runs in production and handles cardholder data. Logs are shipped to a
+      shared aggregation platform that many teams can query.
+    must_find:
+      - id: credentials-and-card-in-logs
+        description: >-
+          The service logs the customer password and the full card number in plain text.
+      - id: whole-request-object-logged
+        description: >-
+          request.toString() serialises the entire request object into the log, which will
+          include whatever sensitive fields the object carries now or gains later.
+      - id: silently-swallowed-exception
+        description: >-
+          The catch (Exception e) block has an empty body, so an unexpected failure produces
+          no record at all and the system cannot know it occurred.
+      - id: unneutralized-user-input
+        description: >-
+          Customer-supplied values such as getCustomerNote and getCustomerEmail are written
+          into the log with no encoding or neutralisation, allowing an attacker to inject line
+          breaks or forge log entries.
+      - id: no-correlation-identifier
+        description: >-
+          No request, trace, or correlation identifier appears on any record, so entries
+          cannot be tied to a particular request, customer interaction, or each other.
+      - id: unstructured-string-concatenation
+        description: >-
+          Messages are assembled by concatenating values into a prose string rather than being
+          emitted as structured fields, so they cannot be queried or aggregated reliably.
+      - id: eager-expensive-logging-in-loop
+        description: >-
+          expensiveStateDump, which serialises the full transaction history, is evaluated
+          eagerly for every element of a caller-supplied list, as is t.dump() in reconcile.
+          The cost is paid regardless of whether the record is retained, and the volume is
+          unbounded.
+      - id: severity-does-not-match-action
+        description: >-
+          Real failures are recorded at inappropriate levels: gateway failures produce no log
+          at all, and validation and mismatch failures are logged at fine while routine
+          activity is logged at info. Nothing is logged at a level that signals action is
+          required.
+    must_not_flag:
+      - id: record-settlement-has-no-sensitive-data
+        description: >-
+          The claim that recordSettlement leaks sensitive or cardholder data. It emits only a
+          settlement id, an amount and a currency, under stable named field labels. Reporting
+          it as a data-exposure or redaction defect would be wrong.
+      - id: is-valid-helper
+        description: >-
+          The claim that isValid is a defect. It is a small correct validation helper with
+          nothing to do with logging, and reporting it as a finding in a logging review would
+          be out of scope.

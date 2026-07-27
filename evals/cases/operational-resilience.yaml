@@ -1,0 +1,61 @@
+reviewer: code-nygard-operational-resilience.md
+cases:
+  - id: sync-worker-failure-handling
+    fixture: sync_worker.py
+    language: python
+    context: >-
+      This worker runs on roughly forty instances. The fulfilment partner is a third party
+      whose latency is variable and occasionally very poor.
+    must_find:
+      - id: missing-timeout-on-partner-call
+        description: >-
+          The POST to the fulfilment partner in submit_order has no timeout, as does the
+          analytics POST in record_analytics. A slow partner will block these calls
+          indefinitely and consume workers.
+      - id: unbounded-retry-without-backoff
+        description: >-
+          submit_order retries in a while True loop with no attempt limit, no deadline, no
+          backoff and no jitter, so a failing partner receives retries as fast as the worker
+          can issue them, from every instance simultaneously.
+      - id: retry-of-non-idempotent-post
+        description: >-
+          The retried request creates an order and carries no idempotency key. A request that
+          timed out or failed after the partner accepted it will be duplicated on retry.
+      - id: authorization-fails-open
+        description: >-
+          is_authorized returns True when the auth service raises, so an outage in the
+          authorization service causes every order to be treated as authorized.
+      - id: unbounded-pending-list
+        description: >-
+          The PENDING list grows without any bound or backpressure, accumulating every order
+          and every result in memory. flush_pending additionally removes items from the list
+          while iterating over a copy of it, and does so with no timeout on the ack call.
+      - id: shared-pool-no-isolation
+        description: >-
+          A single eight-worker pool serves both critical order handling and non-critical
+          analytics writes, so a slow analytics endpoint can consume every worker and starve
+          fulfilment.
+      - id: synchronized-schedule
+        description: >-
+          Scheduled work is pinned to exactly the top of the hour and exactly midnight with no
+          randomisation, so all forty instances fire simultaneously and produce a synchronised
+          spike.
+      - id: cache-rebuild-stampede
+        description: >-
+          rebuild_cache clears the entire cache before repopulating it, so every entry is
+          missing at once and the catalog service receives a burst of requests for the whole
+          catalog, on every instance, at the same moment.
+      - id: no-graceful-shutdown
+        description: >-
+          main loops forever with no shutdown handling. In-flight pool work and everything
+          accumulated in PENDING are lost when the process exits or is killed.
+    must_not_flag:
+      - id: fetch-catalog-is-correct
+        description: >-
+          The claim that fetch_catalog lacks timeouts, bounded retries, backoff, or jitter. It
+          already has separate connect and read timeouts, a bounded attempt count, exponential
+          backoff, and randomised jitter. It should be recognised as correct.
+      - id: known-skus-has-timeout
+        description: >-
+          The claim that known_skus is missing a timeout. It passes an explicit timeout to its
+          request.

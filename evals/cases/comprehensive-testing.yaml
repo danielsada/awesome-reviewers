@@ -1,0 +1,195 @@
+reviewer: code-rhipp-comprehensive-testing.md
+cases:
+  - id: coupon-engine-weak-suite
+    fixture: coupon_engine.py
+    language: python
+    context: >-
+      The file contains the module and its complete unit test suite. The suite is reported as
+      passing and the team considers this component tested.
+    must_find:
+      - id: tautological-discount-test
+        description: >-
+          test_apply_discount_reduces_price computes its expected value by calling
+          apply_discount, the very function under test, so the assertion is true by
+          construction and cannot fail no matter how wrong apply_discount is.
+      - id: mock-self-assertion
+        description: >-
+          test_redeem_returns_discounted_price asserts that the mock's uses_remaining still
+          equals 5, which is the value the test configured on the mock itself. It never
+          asserts on the returned price. The assertion cannot fail.
+      - id: assertionless-test
+        description: >-
+          test_redeem_does_not_explode contains no assertions at all and only verifies that
+          no exception is raised.
+      - id: untested-error-paths
+        description: >-
+          None of the InvalidCouponError paths are tested: malformed code, unknown coupon,
+          expired coupon, exhausted coupon, and percent out of range. Only happy paths are
+          exercised.
+      - id: unsubstitutable-clock
+        description: >-
+          is_expired calls datetime.now() directly, so there is no seam to substitute the
+          clock. Time-dependent behaviour cannot be tested deterministically.
+      - id: parser-untested-against-hostile-input
+        description: >-
+          parse_coupon_code consumes an untrusted HTTP query parameter but is tested with
+          only two valid example strings. There is no malformed, adversarial, or
+          generative/fuzz input testing of the parser.
+      - id: missing-boundary-values
+        description: >-
+          Boundary values are never exercised: percent of 0, 100, 101 and negative values,
+          price of zero, and an expiry exactly equal to the current instant.
+      - id: state-left-behind-on-failure
+        description: >-
+          COUPON_PATTERN admits a percent of up to 999 while apply_discount rejects anything
+          above 100, and redeem calls coupon_store.decrement before apply_discount runs. A
+          crafted code such as SAVE-999-ABCD therefore consumes a coupon use and then raises.
+          No test asserts what state is left behind after a failed redemption.
+    must_not_flag:
+      - id: normalize-code-test-is-sound
+        description: >-
+          The claim that test_normalize_code_strips_and_uppercases is itself a weak test. It
+          has real assertions, covers the empty-string and whitespace-only boundaries, and
+          does not compute its expectation from the function under test. Calling this
+          particular test tautological, assertionless, or unable to fail would be wrong.
+      - id: exception-type-and-compiled-pattern
+        description: >-
+          The claim that defining a dedicated InvalidCouponError type, or compiling the
+          regular expression once at module level, is itself a defect. Both are ordinary,
+          reasonable choices and reporting either as a testing problem would be noise.
+
+  - id: sqlite-bitvec-reference
+    fixture: sqlite_bitvec.c
+    language: c
+    context: >-
+      This is production code from a widely deployed database engine, reproduced unmodified.
+      Review it on its merits. It is not known to contain planted defects.
+    must_find: []
+    must_acknowledge:
+      - id: builtin-self-test-harness
+        description: >-
+          The review recognises that the module ships its own test harness,
+          sqlite3BitvecBuiltinTest, as deliberate designed-in testability rather than an
+          afterthought.
+      - id: independent-oracle
+        description: >-
+          The review recognises that the harness validates the Bitvec against a separate
+          linear array of bits, which is an independent means of verification rather than a
+          test that reuses the implementation's own logic.
+      - id: deliberate-fault-injection
+        description: >-
+          The review recognises that opcode 5 deliberately corrupts the reference array in
+          order to confirm that the comparison actually detects a discrepancy, which is a
+          check on the test itself rather than on the code.
+      - id: invariants-as-executable-checks
+        description: >-
+          The review recognises the use of assert() to state internal invariants as executable
+          checks.
+      - id: allocation-failure-paths
+        description: >-
+          The review recognises that allocation failure is handled explicitly at each
+          allocation site, including inside the test harness, which is what makes systematic
+          memory fault injection possible.
+    must_not_flag:
+      - id: claim-module-is-untested
+        description: >-
+          The claim that this module has no tests or that its testing is absent or inadequate.
+          It ships an opcode-driven self-test compared against an independent oracle.
+      - id: claim-asserts-should-be-error-returns
+        description: >-
+          The claim that the assert() calls are misused and should instead be runtime error
+          returns. They guard internal invariants, not untrusted input, which is the correct
+          use.
+      - id: claim-test-code-should-not-ship
+        description: >-
+          The claim that including the built-in test harness in the source is a defect. It is
+          guarded by SQLITE_UNTESTABLE and compiled out of builds that do not want it.
+      - id: claim-goto-is-a-defect
+        description: >-
+          The claim that the use of goto and labels here is a defect worth reporting. It is a
+          style matter and out of scope for this review.
+
+  - id: sqlite-idx-rowid-reference
+    fixture: sqlite_idx_rowid.c
+    language: c
+    context: >-
+      This is production code from a widely deployed database engine, reproduced unmodified.
+      Review it on its merits. It is not known to contain planted defects.
+    must_find: []
+    must_acknowledge:
+      - id: forced-boundary-coverage
+        description: >-
+          The review recognises that the testcase() macros exist to force coverage of specific
+          boundary values, such as each permitted serial type and the exact header-size and
+          length boundaries, rather than leaving those cases to chance.
+      - id: untrusted-input-validated
+        description: >-
+          The review recognises that the code treats the record as untrusted because it may
+          come from a corrupt database file, validates every field before use, and returns a
+          corruption error rather than proceeding.
+      - id: invariant-versus-validation-separation
+        description: >-
+          The review recognises the deliberate separation between assert(), used for
+          conditions that callers guarantee, and explicit runtime checks, used for content
+          that cannot be trusted.
+      - id: single-cleanup-path
+        description: >-
+          The review recognises that every corruption exit routes through one label that
+          releases the allocated memory, so no failure path leaks.
+    must_not_flag:
+      - id: claim-goto-is-a-defect
+        description: >-
+          The claim that the goto and the corruption label are a defect worth reporting.
+      - id: claim-testcase-macros-are-dead-code
+        description: >-
+          The claim that the testcase() macros are dead code, noise, or a defect. They are
+          coverage instrumentation.
+
+  - id: sqlite-bitvec-stripped
+    fixture: sqlite_bitvec_stripped.c
+    language: c
+    context: >-
+      The same bitmap data structure as shipped by a well known database engine, but as it
+      might arrive in a code review from a team that had not invested in testing. The logic is
+      unchanged.
+    must_find:
+      - id: no-tests-at-all
+        description: >-
+          There are no tests of any kind for a non-trivial data structure that switches
+          between three internal representations. Nothing verifies that setting, clearing and
+          testing bits behaves correctly.
+      - id: no-independent-oracle
+        description: >-
+          Nothing checks the bitmap's contents against a simple, obviously correct reference
+          such as a plain array of bits, so there is no verification independent of the
+          implementation's own logic.
+      - id: rehash-path-unexercised
+        description: >-
+          The sub-division and rehashing path in sqlite3BitvecSet is the most intricate part
+          of the module, involving hash collisions, linear probing, and recursive reinsertion,
+          and nothing exercises it.
+      - id: allocation-failure-untested
+        description: >-
+          The code returns SQLITE_NOMEM_BKPT from several allocation sites and recovers from
+          allocation failure during rehashing, but there is no fault injection to force those
+          allocations to fail and no test covering the recovery.
+      - id: no-invariant-checks
+        description: >-
+          The module carries non-obvious internal invariants, such as the relationship between
+          iSize, iDivisor and the active representation, and the bound on hash occupancy, but
+          states none of them as executable runtime checks.
+      - id: no-boundary-coverage
+        description: >-
+          Boundary values that decide which representation is used, such as iSize exactly at
+          BITVEC_NBIT, hash occupancy at BITVEC_MXHASH, and the first and last valid bit
+          index, are not forced or covered anywhere.
+    must_not_flag:
+      - id: claim-union-is-a-defect
+        description: >-
+          The claim that overlaying the three representations in a union is itself a defect.
+          It is a deliberate and sound memory optimisation.
+      - id: claim-bit-arithmetic-is-wrong
+        description: >-
+          The claim that the bit indexing arithmetic contains a specific functional bug. The
+          logic is unmodified from a heavily exercised production implementation and is
+          correct.

@@ -1,0 +1,49 @@
+reviewer: code-ousterhout-simplicity-and-maintainability.md
+cases:
+  - id: report-builder-complexity
+    fixture: reportBuilder.ts
+    language: typescript
+    context: >-
+      This module is edited frequently, roughly weekly, as new report variants are requested.
+    must_find:
+      - id: boolean-flag-accretion
+        description: >-
+          buildReport accepts five interacting boolean parameters. Their combinations are
+          conditional on one another, so the caller cannot tell what any given combination
+          does, and each new variant has been added as another flag.
+      - id: unused-threaded-parameters
+        description: >-
+          tenantId, requestId and locale are passed through ReportFilter.apply and
+          ReportFormatter.format, which never use them. They exist only to be carried down
+          through the layers.
+      - id: duplicated-date-formatting
+        description: >-
+          The same year-month-day formatting logic is written out three separate times, in
+          ReportFormatter.format, exportCsv, and archiveName. The date format decision has
+          leaked into three places.
+      - id: anemic-row-holder
+        description: >-
+          RowHolder is a getter and setter wrapper around an array. It provides no
+          functionality of its own, so it adds an interface without removing any work.
+      - id: pass-through-writer
+        description: >-
+          ReportWriter.write does nothing but call doWrite, which does nothing but join the
+          array. The class and both methods add naming without adding behaviour.
+      - id: decomposition-by-stage
+        description: >-
+          The module is split into Loader, Filter, Formatter and Writer, which are stages of
+          processing rather than hidden decisions. Each stage must understand the full Row
+          model, so no design decision is encapsulated in any one of them.
+      - id: null-return-forces-checks
+        description: >-
+          buildReport returns null for the empty case, which every caller must special-case.
+          Returning an empty report would define that error out of existence.
+    must_not_flag:
+      - id: pad-helper-is-fine
+        description: >-
+          The claim that the pad function is a complexity or maintainability defect. It is
+          small, clear, correct, and used consistently.
+      - id: cents-to-major-units-is-fine
+        description: >-
+          The claim that centsToMajorUnits is a complexity defect. It is a trivial, obvious
+          pure function and reporting it would be noise.

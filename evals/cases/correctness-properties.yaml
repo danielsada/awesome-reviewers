@@ -1,0 +1,44 @@
+reviewer: code-tlaplus-correctness.md
+cases:
+  - id: inventory-reservation-races
+    fixture: inventory.go
+    language: go
+    context: >-
+      Store is used concurrently by many request handlers in a single process. Reserve,
+      Restock and Sweep can all run at the same time.
+    must_find:
+      - id: check-then-act-oversell
+        description: >-
+          Reserve calls Available, which acquires and then releases the stock lock, before
+          separately acquiring the lock to decrement. Two concurrent Reserve calls can both
+          observe sufficient stock and both decrement, driving stock negative and overselling.
+      - id: non-atomic-multi-resource-update
+        description: >-
+          Reserve performs four separate mutations: the in-memory stock decrement, the
+          database save, the queue publish, and the reservations map insert. A failure of the
+          database or the publish returns early with stock already decremented and no
+          reservation recorded anywhere, so the units are lost with no way to restore them.
+      - id: retry-without-idempotency
+        description: >-
+          ReserveWithRetry calls Reserve up to five times with the same orderID. Because
+          Reserve decrements stock before it can fail, each retry decrements stock again,
+          multiplying the deduction for a single order.
+      - id: lock-order-inversion-deadlock
+        description: >-
+          Restock acquires resMu then stockMu, while Sweep acquires stockMu then resMu.
+          Concurrent execution of the two can deadlock.
+      - id: counters-lost-update
+        description: >-
+          Counters.Add reads the current total through get, which releases the mutex, and
+          then re-acquires the mutex to write current + qty. Two concurrent Add calls for the
+          same SKU can both read the same value and one increment is lost.
+    must_not_flag:
+      - id: total-units-pure-helper
+        description: >-
+          The claim that TotalUnits has a concurrency or correctness defect. It is a pure
+          function over a slice with no shared or mutable state.
+      - id: available-holds-lock-correctly
+        description: >-
+          The claim that the locking inside Available is itself wrong. Available acquires the
+          stock lock and holds it with defer for the whole read, which is correct. The defect
+          lies in how a caller uses its result, not in this function.
