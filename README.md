@@ -42,6 +42,24 @@ copilot plugin install awesome-reviewers@awesome-reviewers
 Both accept a local path if you've cloned it. Each reviewer installs as a skill and as a
 read-only agent.
 
+## Four-agent review
+
+`/four-agent-review` launches four parallel subagents, two on the latest available
+Astra and two on the latest available Opus.
+One pair reads the diff and repository code. The other also gets the change request,
+PR description, linked issue and plan when available. You get one report that keeps
+verified findings even when only one reviewer spotted them.
+
+This standalone [Copilot skill](.github/skills/four-agent-review/SKILL.md) lives outside
+the plugins. Use it here or copy its `four-agent-review` folder into `.github/skills/`
+in another repository. Start a new Copilot session and run `/four-agent-review main`
+to review committed changes since the common ancestor with `main`. Omit the ref for
+working changes. Include the intended behavior if the session lacks that context.
+
+The host must support four isolated subagents, both models, high reasoning and each
+model's largest context window. The skill stops before dispatch if it cannot meet
+those requirements.
+
 ## Evals
 
 `evals/` has fixtures with planted defects, an answer key for each, and a runner that sends
