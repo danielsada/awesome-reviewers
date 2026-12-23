@@ -60,6 +60,20 @@ The host must support four isolated subagents, both models, high reasoning and e
 model's largest context window. The skill stops before dispatch if it cannot meet
 those requirements.
 
+## Four-agent review loop
+
+`/four-agent-review-loop` runs up to three rounds of the four-agent review. After each
+round, the parent session fixes verified, in-scope defects and runs targeted checks. The
+four reviewers stay read-only, and each round uses four new ones. Every round reviews the
+same base against the current working tree, so it covers the whole change plus earlier
+fixes. Hypotheses, out-of-scope findings and unsafe fixes go to you instead of being
+applied.
+
+The [loop skill](.github/skills/four-agent-review-loop/SKILL.md) installs the same way as
+`four-agent-review` and has the same host requirements. It also needs a writable checkout
+of the reviewed head. It leaves fixes uncommitted. Round 3 fixes get targeted checks but
+no fourth review, and the report says so.
+
 ## Evals
 
 `evals/` has fixtures with planted defects, an answer key for each, and a runner that sends
