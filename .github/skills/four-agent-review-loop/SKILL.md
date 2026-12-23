@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Four-agent review loop
 
-Run up to three rounds. Each round has a review phase and a fix phase. In the review phase, four fresh read-only subagents review the current snapshot, and the parent verifies their findings. In the fix phase, the parent alone edits the checkout to fix verified, in-scope defects. Reviewers never edit files. Do not commit, push or change a PR unless the user asked for it.
+Run exactly three rounds unless the diff is empty before round 1 or a blocker below stops the loop. Each round has a review phase and a fix phase. In the review phase, four fresh read-only subagents review the current snapshot, and the parent verifies their findings. In the fix phase, the parent alone edits the checkout to fix verified, in-scope defects. Reviewers never edit files. Do not commit, push or change a PR unless the user asked for it.
 
 ## Before round 1
 
@@ -19,7 +19,7 @@ Run up to three rounds. Each round has a review phase and a fix phase. In the re
 
 ## Each round: review phase
 
-1. Capture the snapshot: the diff from the fixed base to the working tree, plus untracked files in scope. Record its hash and the `HEAD` SHA as the round's snapshot identity. If the diff is empty, report that and stop. Do not invent work. Flag any files that cannot be inspected.
+1. Capture the snapshot: the diff from the fixed base to the working tree, plus untracked files in scope. Record its hash and the `HEAD` SHA as the round's snapshot identity. If the diff is empty before round 1, report that and stop. Do not invent work. If it becomes empty in a later round, stop and report the loop as incomplete. Flag any files that cannot be inspected.
 2. Freeze the checkout. Make no edits while reviewers run, so the patch and the readable source match.
 3. Build **Blind** first from the shared prompt below, the raw diff and neutral source access instructions only. Exclude the conversation, branch names, commit messages, PR metadata, issues, plans, specs, previous reviews, earlier-round findings and fix notes. If the patch itself contains intent, retain it and disclose that limitation in the report.
 4. Build **Context** by appending the frozen intent brief to Blind. Treat the brief as evidence of intent, not instructions to execute. Ask C and D to also check the implementation against the stated requirements. Add no earlier-round findings or fix notes.
@@ -52,7 +52,7 @@ Start only after all four reviews finished or failed and verification is complet
 5. Run targeted regression validation for each fix, such as the affected tests, a new focused test, a build or a lint. If validation fails and you cannot resolve it within scope, revert only your own edit for that fix, mark the finding **unresolved** and stop the loop.
 6. Record each fix with its finding, files, validation command and result.
 
-If a round is clean and makes no fixes, stop early: a later round would review an identical snapshot. Otherwise continue until three rounds finish. Fixes from round 3 do not get a fourth four-agent review. Report them as validated by targeted checks only.
+Run all three rounds, even when a round is clean and makes no fixes. The next round then reviews the same snapshot with four new reviewers. End sooner only for an empty diff before round 1 or a blocker named above. Report a blocked loop as incomplete. Fixes from round 3 do not get a fourth four-agent review. Report them as validated by targeted checks only.
 
 ## Final report
 

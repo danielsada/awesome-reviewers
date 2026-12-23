@@ -62,12 +62,13 @@ those requirements.
 
 ## Four-agent review loop
 
-`/four-agent-review-loop` runs up to three rounds of the four-agent review. After each
-round, the parent session fixes verified, in-scope defects and runs targeted checks. The
-four reviewers stay read-only, and each round uses four new ones. Every round reviews the
-same base against the current working tree, so it covers the whole change plus earlier
-fixes. Hypotheses, out-of-scope findings and unsafe fixes go to you instead of being
-applied.
+`/four-agent-review-loop` runs exactly three rounds of the four-agent review, even
+when a round finds nothing. It stops early only for an empty diff or a blocker. After
+each round, the parent session fixes verified, in-scope defects and runs targeted checks.
+The four reviewers stay read-only, and each round uses four new ones. Every round reviews
+the same base against the current working tree, so it covers the whole change plus
+earlier fixes. Hypotheses, out-of-scope findings and unsafe fixes go to you instead of
+being applied.
 
 The [loop skill](.github/skills/four-agent-review-loop/SKILL.md) installs the same way as
 `four-agent-review` and has the same host requirements. It also needs a writable checkout
